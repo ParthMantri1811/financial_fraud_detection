@@ -1,4 +1,4 @@
--- SQLite schema for Financial Fraud Detection (Subset-Sum)
+-- SQLite schema for Financial Fraud Detection (Multi-Criteria)
 -- Run automatically on app startup via helpers/database.py
 
 -- Each uploaded CSV creates one batch of transactions.
@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS transactions (
     description TEXT,
     transaction_date TEXT,
     account_id TEXT,
+    counterparty_id TEXT DEFAULT NULL,
     FOREIGN KEY (batch_id) REFERENCES upload_batches(id) ON DELETE CASCADE
 );
 
@@ -23,19 +24,24 @@ CREATE TABLE IF NOT EXISTS transactions (
 CREATE TABLE IF NOT EXISTS detection_runs (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     batch_id INTEGER NOT NULL,
-    target_cents INTEGER NOT NULL,
-    tolerance_cents INTEGER NOT NULL DEFAULT 0,
+    target_cents INTEGER DEFAULT NULL,
+    tolerance_cents INTEGER DEFAULT NULL,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     FOREIGN KEY (batch_id) REFERENCES upload_batches(id) ON DELETE CASCADE
 );
 
--- Suspicious subsets found by the subset-sum solver.
+-- Suspicious alerts found by the fraud detector rules.
 CREATE TABLE IF NOT EXISTS alerts (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     run_id INTEGER NOT NULL,
+    fraud_type TEXT NOT NULL DEFAULT 'structuring',
     total_cents INTEGER NOT NULL,
+    description TEXT DEFAULT NULL,
     transaction_ids TEXT NOT NULL,  -- JSON array, e.g. "[1, 3, 5]"
     FOREIGN KEY (run_id) REFERENCES detection_runs(id) ON DELETE CASCADE
 );
 
 CREATE INDEX IF NOT EXISTS idx_transactions_batch ON transactions(batch_id);
+CREATE INDEX IF NOT EXISTS idx_transactions_account ON transactions(account_id);
+CREATE INDEX IF NOT EXISTS idx_transactions_counterparty ON transactions(counterparty_id);
+CREATE INDEX IF NOT EXISTS idx_alerts_run ON alerts(run_id);

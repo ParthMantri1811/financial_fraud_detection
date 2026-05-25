@@ -101,8 +101,8 @@ def upload_csv():
             conn.execute(
                 """
                 INSERT INTO transactions
-                    (batch_id, amount_cents, description, transaction_date, account_id)
-                VALUES (?, ?, ?, ?, ?)
+                    (batch_id, amount_cents, description, transaction_date, account_id, counterparty_id)
+                VALUES (?, ?, ?, ?, ?, ?)
                 """,
                 (
                     batch_id,
@@ -110,6 +110,7 @@ def upload_csv():
                     tx["description"],
                     tx["transaction_date"],
                     tx["account_id"],
+                    tx.get("counterparty_id"),
                 ),
             )
         conn.commit()
@@ -151,8 +152,8 @@ def seed_sample_data():
             conn.execute(
                 """
                 INSERT INTO transactions
-                    (batch_id, amount_cents, description, transaction_date, account_id)
-                VALUES (?, ?, ?, ?, ?)
+                    (batch_id, amount_cents, description, transaction_date, account_id, counterparty_id)
+                VALUES (?, ?, ?, ?, ?, ?)
                 """,
                 (
                     batch_id,
@@ -160,6 +161,7 @@ def seed_sample_data():
                     tx["description"],
                     tx["transaction_date"],
                     tx["account_id"],
+                    tx.get("counterparty_id"),
                 ),
             )
         conn.commit()
@@ -216,7 +218,7 @@ def list_transactions():
     with get_connection() as conn:
         rows = conn.execute(
             """
-            SELECT id, amount_cents, description, transaction_date, account_id
+            SELECT id, amount_cents, description, transaction_date, account_id, counterparty_id
             FROM transactions
             WHERE batch_id = ?
             ORDER BY id
@@ -232,6 +234,7 @@ def list_transactions():
             "description": row["description"],
             "transaction_date": row["transaction_date"],
             "account_id": row["account_id"],
+            "counterparty_id": row["counterparty_id"],
         }
         for row in rows
     ]
@@ -244,19 +247,8 @@ def list_transactions():
 @app.route("/api/detect", methods=["POST"])
 def detect_fraud():
     """
-    Run subset-sum fraud detection on a batch.
-
-    JSON body (example):
-    {
-        "batch_id": 1,
-        "target": 50000.00,
-        "tolerance": 0,
-        "min_subset_size": 2,
-        "max_solutions": 10
-    }
-
-    - target: dollar amount to match (converted to cents internally)
-    - tolerance: optional ± dollars around target
+    Run multi-criteria fraud detection on a batch.
+    Supports a JSON rules config payload or standard legacy structuring fallback.
     """
     body = request.get_json(silent=True) or {}
 
@@ -269,23 +261,70 @@ def detect_fraud():
     except (TypeError, ValueError):
         return error_response("'batch_id' must be an integer")
 
-    if "target" not in body:
-        return error_response("'target' (dollar amount) is required in JSON body")
+    rules = body.get("rules")
+    rules_config = None
 
-    try:
-        target_cents = dollars_to_cents(str(body["target"]))
-    except ValueError as exc:
-        return error_response(f"Invalid target: {exc}")
-
-    tolerance_cents = 0
-    if "tolerance" in body and body["tolerance"] is not None:
+    if rules is not None and isinstance(rules, dict):
         try:
-            tolerance_cents = dollars_to_cents(str(body["tolerance"]))
-        except ValueError as exc:
-            return error_response(f"Invalid tolerance: {exc}")
+            rules_config = {}
+            # Structuring (Subset-Sum)
+            r_struct = rules.get("structuring", {})
+            rules_config["structuring"] = {
+                "enabled": bool(r_struct.get("enabled", False)),
+                "target_cents": dollars_to_cents(str(r_struct.get("target", 50000.0))),
+                "tolerance_cents": dollars_to_cents(str(r_struct.get("tolerance", 0.0))),
+                "min_subset_size": int(r_struct.get("min_subset_size", 2)),
+                "max_solutions": int(r_struct.get("max_solutions", 10)),
+            }
+            # Circular Loop
+            r_circ = rules.get("circular", {})
+            rules_config["circular"] = {
+                "enabled": bool(r_circ.get("enabled", False)),
+                "min_cycle_length": int(r_circ.get("min_cycle_length", 2)),
+                "max_cycle_length": int(r_circ.get("max_cycle_length", 5)),
+            }
+            # First-Time Large Payment
+            r_first = rules.get("first_time_payment", {})
+            rules_config["first_time_payment"] = {
+                "enabled": bool(r_first.get("enabled", False)),
+                "threshold_cents": dollars_to_cents(str(r_first.get("threshold", 10000.0))),
+            }
+            # Velocity (High-Frequency)
+            r_veloc = rules.get("velocity", {})
+            rules_config["velocity"] = {
+                "enabled": bool(r_veloc.get("enabled", False)),
+                "max_tx_count": int(r_veloc.get("max_tx_count", 3)),
+                "time_window_minutes": int(r_veloc.get("time_window_minutes", 60)),
+            }
+            # Late-Night Transaction
+            r_late = rules.get("late_night", {})
+            rules_config["late_night"] = {
+                "enabled": bool(r_late.get("enabled", False)),
+                "threshold_cents": dollars_to_cents(str(r_late.get("threshold", 5000.0))),
+                "start_hour": int(r_late.get("start_hour", 23)),
+                "end_hour": int(r_late.get("end_hour", 5)),
+            }
+        except Exception as exc:
+            return error_response(f"Invalid rule parameter formatting: {exc}")
+    else:
+        # Legacy fallback
+        if "target" not in body:
+            return error_response("'target' (dollar amount) is required in JSON body or use rules config")
 
-    min_subset_size = int(body.get("min_subset_size", 2))
-    max_solutions = int(body.get("max_solutions", 10))
+        try:
+            target_cents = dollars_to_cents(str(body["target"]))
+        except ValueError as exc:
+            return error_response(f"Invalid target: {exc}")
+
+        tolerance_cents = 0
+        if "tolerance" in body and body["tolerance"] is not None:
+            try:
+                tolerance_cents = dollars_to_cents(str(body["tolerance"]))
+            except ValueError as exc:
+                return error_response(f"Invalid tolerance: {exc}")
+
+        min_subset_size = int(body.get("min_subset_size", 2))
+        max_solutions = int(body.get("max_solutions", 10))
 
     with get_connection() as conn:
         batch = conn.execute(
@@ -295,14 +334,21 @@ def detect_fraud():
             return error_response(f"batch_id {batch_id} not found", status_code=404)
 
         try:
-            result = run_detection(
-                conn,
-                batch_id=batch_id,
-                target_cents=target_cents,
-                tolerance_cents=tolerance_cents,
-                max_solutions=max_solutions,
-                min_subset_size=min_subset_size,
-            )
+            if rules_config is not None:
+                result = run_detection(
+                    conn,
+                    batch_id=batch_id,
+                    rules_config=rules_config,
+                )
+            else:
+                result = run_detection(
+                    conn,
+                    batch_id=batch_id,
+                    target_cents=target_cents,
+                    tolerance_cents=tolerance_cents,
+                    max_solutions=max_solutions,
+                    min_subset_size=min_subset_size,
+                )
         except ValueError as exc:
             return error_response(str(exc))
 
@@ -328,7 +374,7 @@ def list_alerts():
         if run_id is not None:
             rows = conn.execute(
                 """
-                SELECT a.id, a.run_id, a.total_cents, a.transaction_ids,
+                SELECT a.id, a.run_id, a.fraud_type, a.total_cents, a.description, a.transaction_ids,
                        r.target_cents, r.tolerance_cents, r.created_at
                 FROM alerts a
                 JOIN detection_runs r ON r.id = a.run_id
@@ -340,7 +386,7 @@ def list_alerts():
         else:
             rows = conn.execute(
                 """
-                SELECT a.id, a.run_id, a.total_cents, a.transaction_ids,
+                SELECT a.id, a.run_id, a.fraud_type, a.total_cents, a.description, a.transaction_ids,
                        r.target_cents, r.tolerance_cents, r.created_at
                 FROM alerts a
                 JOIN detection_runs r ON r.id = a.run_id
@@ -358,7 +404,7 @@ def list_alerts():
         if tx_ids:
             tx_rows = conn.execute(
                 f"""
-                SELECT id, amount_cents, description, transaction_date, account_id
+                SELECT id, amount_cents, description, transaction_date, account_id, counterparty_id
                 FROM transactions WHERE id IN ({placeholders})
                 ORDER BY id
                 """,
@@ -371,6 +417,7 @@ def list_alerts():
                     "description": t["description"],
                     "transaction_date": t["transaction_date"],
                     "account_id": t["account_id"],
+                    "counterparty_id": t["counterparty_id"],
                 }
                 for t in tx_rows
             ]
@@ -379,12 +426,14 @@ def list_alerts():
             {
                 "id": row["id"],
                 "run_id": row["run_id"],
+                "fraud_type": row["fraud_type"],
                 "total": cents_to_dollars(row["total_cents"]),
                 "total_cents": row["total_cents"],
+                "description": row["description"],
                 "transaction_ids": tx_ids,
                 "transactions": transactions,
-                "target": cents_to_dollars(row["target_cents"]),
-                "tolerance": cents_to_dollars(row["tolerance_cents"]),
+                "target": cents_to_dollars(row["target_cents"]) if row["target_cents"] is not None else None,
+                "tolerance": cents_to_dollars(row["tolerance_cents"]) if row["tolerance_cents"] is not None else None,
                 "created_at": row["created_at"],
             }
         )

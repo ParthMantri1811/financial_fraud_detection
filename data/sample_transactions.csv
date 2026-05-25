@@ -1,15 +1,19 @@
-amount,description,transaction_date,account_id
-9400.00,ATM deposit - Branch A,2025-05-01,ACC-1001
-9500.00,ATM deposit - Branch B,2025-05-02,ACC-1001
-9300.00,Cash deposit,2025-05-03,ACC-1001
-9600.00,Wire in - pending,2025-05-04,ACC-1001
-9500.00,ATM deposit - Branch C,2025-05-05,ACC-1001
-9550.00,Cash deposit,2025-05-06,ACC-1001
-12000.00,Payroll credit,2025-05-07,ACC-1002
-8750.50,Vendor payment,2025-05-08,ACC-1003
-4999.99,Online transfer,2025-05-09,ACC-1001
-10000.00,Loan disbursement,2025-05-10,ACC-1004
-2500.00,Refund,2025-05-11,ACC-1003
-7500.00,Consulting fee,2025-05-12,ACC-1002
-3200.00,Subscription,2025-05-13,ACC-1003
-6800.00,Equipment purchase,2025-05-14,ACC-1002
+amount,description,transaction_date,account_id,counterparty_id
+9400.00,ATM deposit - Branch A,2025-05-01 10:00:00,ACC-1001,
+9500.00,ATM deposit - Branch B,2025-05-02 11:30:00,ACC-1001,
+9300.00,Cash deposit,2025-05-03 14:15:00,ACC-1001,
+9600.00,Wire in - pending,2025-05-04 09:45:00,ACC-1001,
+9500.00,ATM deposit - Branch C,2025-05-05 16:00:00,ACC-1001,
+2700.00,Cash deposit final,2025-05-06 12:00:00,ACC-1001,
+5000.00,Loop transfer phase 1,2025-05-07 10:00:00,ACC-1002,ACC-1003
+5000.00,Loop transfer phase 2,2025-05-07 10:15:00,ACC-1003,ACC-1004
+5000.00,Loop transfer phase 3,2025-05-07 10:30:00,ACC-1004,ACC-1002
+15000.00,High-value advisory fee,2025-05-08 14:00:00,ACC-1001,ACC-9999
+1500.00,Rapid transfer A,2025-05-10 10:00:00,ACC-1005,ACC-1006
+1500.00,Rapid transfer B,2025-05-10 10:05:00,ACC-1005,ACC-1007
+1500.00,Rapid transfer C,2025-05-10 10:12:00,ACC-1005,ACC-1008
+1500.00,Rapid transfer D,2025-05-10 10:20:00,ACC-1005,ACC-1009
+7500.00,Overnight security settlement,2025-05-12 02:30:00,ACC-1010,ACC-1011
+1200.00,Regular grocery shopping,2025-05-13 15:45:00,ACC-1002,
+450.00,Monthly software subscription,2025-05-14 08:00:00,ACC-1003,
+3200.00,Office equipment purchase,2025-05-15 11:20:00,ACC-1004,

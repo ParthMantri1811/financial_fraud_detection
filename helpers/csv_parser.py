@@ -56,6 +56,12 @@ def parse_transactions_csv(file_bytes: bytes) -> list[dict[str, Any]]:
     desc_key = field_map.get("description")
     date_key = field_map.get("transaction_date") or field_map.get("date")
     acct_key = field_map.get("account_id") or field_map.get("account")
+    counterparty_key = (
+        field_map.get("counterparty_id")
+        or field_map.get("counterparty")
+        or field_map.get("to_account")
+        or field_map.get("receiver")
+    )
 
     transactions: list[dict[str, Any]] = []
 
@@ -78,6 +84,7 @@ def parse_transactions_csv(file_bytes: bytes) -> list[dict[str, Any]]:
                 "description": (row.get(desc_key) or "").strip() if desc_key else "",
                 "transaction_date": (row.get(date_key) or "").strip() if date_key else "",
                 "account_id": (row.get(acct_key) or "").strip() if acct_key else "",
+                "counterparty_id": ((row.get(counterparty_key) or "").strip() or None) if counterparty_key else None,
             }
         )
 

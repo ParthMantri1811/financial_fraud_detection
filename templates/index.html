@@ -3,11 +3,11 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>SubsetGuard — Fraud Detection Dashboard</title>
+    <title>SubsetGuard — Multi-Criteria Fraud Intelligence Suite</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=JetBrains+Mono:wght@400;500&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
       rel="stylesheet"
     />
     <link
@@ -16,170 +16,284 @@
     />
   </head>
   <body>
+    <div class="glow-bg"></div>
     <div class="app">
       <header class="header">
         <div class="brand">
           <span class="brand-icon" aria-hidden="true">∑</span>
           <div>
-            <h1>SubsetGuard</h1>
-            <p class="tagline">Financial fraud detection via subset-sum</p>
+            <h1>SubsetGuard <span class="brand-badge">Intelligence</span></h1>
+            <p class="tagline">Financial fraud & cycle round-tripping detection suite</p>
           </div>
         </div>
         <span id="health-badge" class="badge badge-muted">Checking API…</span>
       </header>
 
       <main class="layout">
-        <section class="panel" aria-labelledby="data-heading">
-          <h2 id="data-heading">1. Load transactions</h2>
-          <p class="hint">
-            Upload a CSV or load the sample dataset. Required column:
-            <code>amount</code>
-          </p>
-
-          <div class="actions-row">
-            <label class="file-btn">
-              <input type="file" id="csv-file" accept=".csv" hidden />
-              Upload CSV
-            </label>
-            <button type="button" id="btn-seed" class="btn btn-secondary">
-              Load sample data
-            </button>
-          </div>
-
-          <div class="field">
-            <label for="batch-select">Active batch</label>
-            <select id="batch-select">
-              <option value="">— Select a batch —</option>
-            </select>
-          </div>
-
-          <div id="toast" class="toast" role="status" hidden></div>
-        </section>
-
-        <section class="panel panel-wide" aria-labelledby="tx-heading">
-          <div class="panel-head">
-            <h2 id="tx-heading">2. Transactions</h2>
-            <span id="tx-count" class="muted">0 rows</span>
-          </div>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>ID</th>
-                  <th>Amount</th>
-                  <th>Description</th>
-                  <th>Date</th>
-                  <th>Account</th>
-                </tr>
-              </thead>
-              <tbody id="tx-table-body">
-                <tr>
-                  <td colspan="5" class="empty">
-                    Load a batch to see transactions
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </section>
-
-        <section class="panel" aria-labelledby="detect-heading">
-          <h2 id="detect-heading">3. Run detection</h2>
-          <p class="hint">
-            Find subsets of transactions that sum to the target (e.g. $50,000
-            reporting threshold).
-          </p>
-
-          <form id="detect-form" class="form-grid">
-            <div class="field">
-              <label for="target">Target amount ($)</label>
-              <input
-                type="number"
-                id="target"
-                step="0.01"
-                min="0"
-                value="50000"
-                required
-              />
+        <!-- Sidebar Column -->
+        <div class="sidebar">
+          
+          <!-- Panel 1: Load Data -->
+          <section class="panel" aria-labelledby="data-heading">
+            <div class="panel-header-row">
+              <span class="step-num">1</span>
+              <h2 id="data-heading">Load Transactions</h2>
             </div>
-            <div class="field">
-              <label for="tolerance">Tolerance (± $)</label>
-              <input
-                type="number"
-                id="tolerance"
-                step="0.01"
-                min="0"
-                value="0"
-              />
-            </div>
-            <div class="field">
-              <label for="min-subset">Min subset size</label>
-              <input type="number" id="min-subset" min="2" max="28" value="2" />
-            </div>
-            <div class="field">
-              <label for="max-solutions">Max solutions</label>
-              <input
-                type="number"
-                id="max-solutions"
-                min="1"
-                max="20"
-                value="10"
-              />
-            </div>
-            <button
-              type="submit"
-              class="btn btn-primary btn-block"
-              id="btn-detect"
-            >
-              Detect suspicious subsets
-            </button>
-          </form>
-        </section>
+            <p class="hint">
+              Upload a transaction CSV or seed the multi-criteria sample dataset.
+            </p>
 
-        <section class="panel panel-wide" aria-labelledby="results-heading">
-          <div class="panel-head">
-            <h2 id="results-heading">4. Suspicious subsets</h2>
-            <button
-              type="button"
-              id="btn-refresh-alerts"
-              class="btn btn-ghost btn-sm"
-            >
-              Refresh history
-            </button>
-          </div>
-          <div id="results-summary" class="results-summary muted">
-            Run detection to see alerts.
-          </div>
-          <div id="alerts-container" class="alerts-container"></div>
-        </section>
+            <div class="actions-row">
+              <label class="file-btn">
+                <input type="file" id="csv-file" accept=".csv" hidden />
+                Upload CSV File
+              </label>
+              <button type="button" id="btn-seed" class="btn btn-secondary">
+                Load Sample Data
+              </button>
+            </div>
 
-        <aside class="panel panel-info">
-          <h2>How it works</h2>
-          <ul class="info-list">
-            <li>
-              <strong>Subset-sum problem:</strong> given amounts and a target
-              <em>T</em>, find which transactions add up to <em>T</em>.
-            </li>
-            <li>
-              <strong>Structuring:</strong> many deposits just under a limit can
-              sum to a round total without triggering a single large report.
-            </li>
-            <li>
-              <strong>Sample demo:</strong> load sample data and use target
-              <strong>$50,000</strong> — five deposits on ACC-1001 match
-              exactly.
-            </li>
-          </ul>
-          <p class="hint mono">
-            Algorithm: backtracking with pruning · Max 28 txs
-          </p>
-        </aside>
+            <div class="field">
+              <label for="batch-select">Active Upload Batch</label>
+              <div class="select-wrap">
+                <select id="batch-select">
+                  <option value="">— Select a batch —</option>
+                </select>
+              </div>
+            </div>
+
+            <div id="toast" class="toast" role="status" hidden></div>
+          </section>
+
+          <!-- Panel 2: Detection Rules Configurations -->
+          <section class="panel" aria-labelledby="detect-heading">
+            <div class="panel-header-row">
+              <span class="step-num">2</span>
+              <h2 id="detect-heading">Configure Intelligence Rules</h2>
+            </div>
+            <p class="hint">
+              Toggle specific rules to perform multi-criteria transactional sweeps.
+            </p>
+
+            <form id="detect-form">
+              <div class="rules-list">
+                
+                <!-- Rule 1: Structuring -->
+                <div class="rule-card">
+                  <div class="rule-card-header">
+                    <label class="switch">
+                      <input type="checkbox" id="rule-struct-enabled" checked />
+                      <span class="slider"></span>
+                    </label>
+                    <div class="rule-title-group">
+                      <span class="rule-badge badge-struct">Structuring</span>
+                      <span class="rule-desc">Subset-sum pattern matching</span>
+                    </div>
+                  </div>
+                  <div class="rule-card-body" id="config-struct">
+                    <div class="field-grid">
+                      <div class="field">
+                        <label for="target">Target Sum ($)</label>
+                        <input type="number" id="target" step="0.01" min="0" value="50000" />
+                      </div>
+                      <div class="field">
+                        <label for="tolerance">Tolerance (± $)</label>
+                        <input type="number" id="tolerance" step="0.01" min="0" value="0" />
+                      </div>
+                      <div class="field">
+                        <label for="min-subset">Min Transactions</label>
+                        <input type="number" id="min-subset" min="2" max="28" value="2" />
+                      </div>
+                      <div class="field">
+                        <label for="max-solutions">Max Solutions</label>
+                        <input type="number" id="max-solutions" min="1" max="20" value="10" />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Rule 2: Circular Loops -->
+                <div class="rule-card">
+                  <div class="rule-card-header">
+                    <label class="switch">
+                      <input type="checkbox" id="rule-circ-enabled" checked />
+                      <span class="slider"></span>
+                    </label>
+                    <div class="rule-title-group">
+                      <span class="rule-badge badge-circular">Circular Loops</span>
+                      <span class="rule-desc">Round-tripping loop detection</span>
+                    </div>
+                  </div>
+                  <div class="rule-card-body" id="config-circular">
+                    <div class="field-grid">
+                      <div class="field">
+                        <label for="circ-min-len">Min Loop Nodes</label>
+                        <input type="number" id="circ-min-len" min="2" max="10" value="2" />
+                      </div>
+                      <div class="field">
+                        <label for="circ-max-len">Max Loop Nodes</label>
+                        <input type="number" id="circ-max-len" min="2" max="10" value="5" />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Rule 3: First-Time Large Payments -->
+                <div class="rule-card">
+                  <div class="rule-card-header">
+                    <label class="switch">
+                      <input type="checkbox" id="rule-first-enabled" checked />
+                      <span class="slider"></span>
+                    </label>
+                    <div class="rule-title-group">
+                      <span class="rule-badge badge-first">New Counterparty</span>
+                      <span class="rule-desc">First-time large value transfers</span>
+                    </div>
+                  </div>
+                  <div class="rule-card-body" id="config-first">
+                    <div class="field">
+                      <label for="first-threshold">Threshold Amount ($)</label>
+                      <input type="number" id="first-threshold" step="0.01" min="0" value="10000" />
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Rule 4: Rapid Velocity -->
+                <div class="rule-card">
+                  <div class="rule-card-header">
+                    <label class="switch">
+                      <input type="checkbox" id="rule-veloc-enabled" checked />
+                      <span class="slider"></span>
+                    </label>
+                    <div class="rule-title-group">
+                      <span class="rule-badge badge-veloc">Rapid Velocity</span>
+                      <span class="rule-desc">High-frequency clusters</span>
+                    </div>
+                  </div>
+                  <div class="rule-card-body" id="config-velocity">
+                    <div class="field-grid">
+                      <div class="field">
+                        <label for="veloc-count">Min Transactions</label>
+                        <input type="number" id="veloc-count" min="2" max="20" value="3" />
+                      </div>
+                      <div class="field">
+                        <label for="veloc-window">Time Window (mins)</label>
+                        <input type="number" id="veloc-window" min="1" max="1440" value="60" />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Rule 5: Late-Night Transfers -->
+                <div class="rule-card">
+                  <div class="rule-card-header">
+                    <label class="switch">
+                      <input type="checkbox" id="rule-late-enabled" checked />
+                      <span class="slider"></span>
+                    </label>
+                    <div class="rule-title-group">
+                      <span class="rule-badge badge-late">Late-Night High-Value</span>
+                      <span class="rule-desc">Off-hours large value transfers</span>
+                    </div>
+                  </div>
+                  <div class="rule-card-body" id="config-late">
+                    <div class="field-grid">
+                      <div class="field" style="grid-column: span 2;">
+                        <label for="late-threshold">Threshold Amount ($)</label>
+                        <input type="number" id="late-threshold" step="0.01" min="0" value="5000" />
+                      </div>
+                      <div class="field">
+                        <label for="late-start">Start Hour</label>
+                        <input type="number" id="late-start" min="0" max="23" value="23" />
+                      </div>
+                      <div class="field">
+                        <label for="late-end">End Hour</label>
+                        <input type="number" id="late-end" min="0" max="23" value="5" />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+              </div>
+
+              <button
+                type="submit"
+                class="btn btn-primary btn-block btn-scan"
+                id="btn-detect"
+              >
+                <span class="scan-icon">⚡</span> Run Fraud Analysis
+              </button>
+            </form>
+          </section>
+
+        </div>
+
+        <!-- Main Workspace Column -->
+        <div class="workspace">
+
+          <!-- Panel 3: Transactions List -->
+          <section class="panel panel-workspace" aria-labelledby="tx-heading">
+            <div class="panel-head">
+              <div class="panel-header-row">
+                <span class="step-num">3</span>
+                <h2 id="tx-heading">Transaction Records</h2>
+              </div>
+              <span id="tx-count" class="badge badge-info">0 rows</span>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Amount</th>
+                    <th>Description</th>
+                    <th>Transaction Date</th>
+                    <th>Sender Acc</th>
+                    <th>Recipient Acc</th>
+                  </tr>
+                </thead>
+                <tbody id="tx-table-body">
+                  <tr>
+                    <td colspan="6" class="empty">
+                      Load a batch or upload a CSV file to begin analysis.
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <!-- Panel 4: Suspicious Alerts Results -->
+          <section class="panel panel-workspace" aria-labelledby="results-heading">
+            <div class="panel-head">
+              <div class="panel-header-row">
+                <span class="step-num">4</span>
+                <h2 id="results-heading">Fraud Alerts & Intelligence Findings</h2>
+              </div>
+              <button
+                type="button"
+                id="btn-refresh-alerts"
+                class="btn btn-ghost btn-sm"
+              >
+                Reload Alerts History
+              </button>
+            </div>
+            <div id="results-summary" class="results-summary text-muted">
+              Configure rules and run analysis to view intelligence reports.
+            </div>
+            <div id="alerts-container" class="alerts-container">
+              <div class="empty-state">
+                No active scans have been performed yet.
+              </div>
+            </div>
+          </section>
+
+        </div>
       </main>
 
       <footer class="footer">
         <p>
-          College project — Flask + SQLite + subset-sum · REST API under
-          <code>/api/*</code>
+          SubsetGuard Multi-Criteria Fraud Intelligence Suite · Powered by Flask, SQLite, and Directed Graphs
         </p>
       </footer>
     </div>
